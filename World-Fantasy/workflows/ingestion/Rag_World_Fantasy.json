@@ -1,0 +1,199 @@
+{
+  "name": "Rag_World_Fantasy",
+  "nodes": [
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "id": "532fc8d1-a238-4ce2-93a6-cb737a20c387",
+      "name": "When clicking ‘Execute workflow’"
+    },
+    {
+      "parameters": {
+        "url": "https://jhkdcwzpxsvdsdyjnixp.supabase.co/storage/v1/object/public/Informacoes%20da%20World%20Fantasy/World_Fantasy_Completo.pdf",
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "file"
+            }
+          }
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        144,
+        0
+      ],
+      "id": "ab70c778-8325-455e-b91e-0edf29ec91e5",
+      "name": "HTTP Request"
+    },
+    {
+      "parameters": {
+        "operation": "pdf",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.extractFromFile",
+      "typeVersion": 1.1,
+      "position": [
+        352,
+        0
+      ],
+      "id": "0d8a2b4d-1da4-4976-bb07-d888f1f3e70f",
+      "name": "Extract from File"
+    },
+    {
+      "parameters": {
+        "jsCode": "const fullText = $input.first().json.text;\n\nconst chunkSize = 500;\nconst overlap = 50;\nconst chunks = [];\n\nlet start = 0;\nwhile (start < fullText.length) {\n  const end = Math.min(start + chunkSize, fullText.length);\n  const chunk = fullText.slice(start, end).trim();\n  \n  if (chunk.length > 50) {\n    chunks.push({\n      json: {\n        content: chunk,\n        chunk_index: chunks.length,\n        page_number: 1,\n        token_count: Math.floor(chunk.length / 4)\n      }\n    });\n  }\n  \n  // Garante que start sempre avança\n  const nextStart = start + chunkSize - overlap;\n  if (nextStart <= start) break;\n  start = nextStart;\n}\n\nreturn chunks;"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        560,
+        0
+      ],
+      "id": "7fed5a3e-e208-4f55-8835-4e158402bb1b",
+      "name": "Code in JavaScript"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.openai.com/v1/embeddings",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "openAiApi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"model\": \"text-embedding-3-small\",\n  \"input\": {{ JSON.stringify($json.content) }}\n}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        768,
+        0
+      ],
+      "id": "d1ff7176-a989-492e-a49f-95b48ccafb6a",
+      "name": "HTTP Request1",
+      "credentials": {
+        "openAiApi": {
+          "id": "u7Lx1rU1ldAyQRik",
+          "name": "OpenAi account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "tableId": "document_chunks",
+        "fieldsUi": {
+          "fieldValues": [
+            {
+              "fieldId": "content",
+              "fieldValue": "={{ $('Code in JavaScript').item.json.content }}"
+            },
+            {
+              "fieldId": "embedding",
+              "fieldValue": "={{ JSON.stringify($json.data[0].embedding) }}"
+            },
+            {
+              "fieldId": "chunk_index",
+              "fieldValue": "={{ $('Code in JavaScript').item.json.chunk_index }}"
+            },
+            {
+              "fieldId": "token_count",
+              "fieldValue": "={{ $('Code in JavaScript').item.json.token_count }}"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [
+        976,
+        0
+      ],
+      "id": "ceb2db3e-ace5-4738-a7f1-49844e9c4644",
+      "name": "Create a row",
+      "credentials": {
+        "supabaseApi": {
+          "id": "lQtflNKsJ4vIlQCR",
+          "name": "Supabase account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "When clicking ‘Execute workflow’": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request": {
+      "main": [
+        [
+          {
+            "node": "Extract from File",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract from File": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request1": {
+      "main": [
+        [
+          {
+            "node": "Create a row",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": false
+  },
+  "versionId": "02af4bb4-31e1-4194-81e2-fbfec3d85afa",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "81eb5d9a4e23251ffc41057ae8749a2e3a38613c01badc39118c693184babbbe"
+  },
+  "id": "IwlkFVuD48yGVXgk",
+  "tags": []
+}
